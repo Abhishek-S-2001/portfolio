@@ -14,7 +14,7 @@ export const educationList: Education[] = [
     institution: "Amity School of Engineering and Technology",
     location: "Noida",
     date: "2024 - 2026",
-    details: "Currently pursuing Master of Technology",
+    details: "M.Tech CSE",
   },
   {
     degree: "B.Tech Information Technology",
@@ -27,7 +27,7 @@ export const educationList: Education[] = [
     degree: "Class XII (PCM)",
     institution: "Modern Public School, Sec 11",
     location: "Noida",
-    date: "2019", 
+    date: "2019",
     details: "CBSE Board",
   },
 ];
