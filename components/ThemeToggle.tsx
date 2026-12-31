@@ -1,53 +1,109 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+type Theme = "dark" | "light";
+
+const THEME_OVERRIDE_KEY = "theme-override";
+const THEME_EVENT = "portfolio-theme-change";
+
+// Night mode (dark) runs from 7:00 PM (19:00) through 6:59 AM local time.
+function getScheduledTheme(now = new Date()): Theme {
+  const hour = now.getHours();
+  return hour >= 19 || hour < 7 ? "dark" : "light";
+}
+
+function getPeriodKey(now = new Date()): string {
+  const theme = getScheduledTheme(now);
+  const anchor = new Date(now);
+  if (now.getHours() < 7) {
+    anchor.setDate(anchor.getDate() - 1);
+  }
+  return `${anchor.getFullYear()}-${anchor.getMonth()}-${anchor.getDate()}-${theme}`;
+}
+
+function applyTheme(theme: Theme) {
+  if (theme === "light") {
+    document.documentElement.classList.add("light");
+    document.documentElement.setAttribute("data-theme", "light");
+  } else {
+    document.documentElement.classList.remove("light");
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", theme === "light" ? "#f8fafc" : "#0c0f1d");
+  }
+}
+
+function subscribeTheme(onStoreChange: () => void) {
+  window.addEventListener(THEME_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener(THEME_EVENT, onStoreChange);
+  };
+}
+
+function getThemeSnapshot(): Theme {
+  return document.documentElement.classList.contains("light") ? "light" : "dark";
+}
+
+function getServerThemeSnapshot(): null {
+  return null;
+}
 
 export default function ThemeToggle({ className = "" }: { className?: string }) {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [mounted, setMounted] = useState(false);
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot
+  );
 
   useEffect(() => {
-    setMounted(true);
+    let lastPeriodKey = getPeriodKey();
 
-    const syncTheme = () => {
-      const isLight = document.documentElement.classList.contains("light");
-      setTheme(isLight ? "light" : "dark");
+    const syncByTime = () => {
+      const currentPeriodKey = getPeriodKey();
+      if (currentPeriodKey === lastPeriodKey) return;
+
+      lastPeriodKey = currentPeriodKey;
+      try {
+        sessionStorage.removeItem(THEME_OVERRIDE_KEY);
+      } catch {
+        // Ignore storage errors (e.g. restricted browsing contexts)
+      }
+
+      const scheduled = getScheduledTheme();
+      if (getThemeSnapshot() !== scheduled) {
+        applyTheme(scheduled);
+        window.dispatchEvent(new CustomEvent(THEME_EVENT));
+      }
     };
 
-    // Initial sync from DOM
-    syncTheme();
-
-    // Listen to theme changes from other toggle instances or tabs
-    window.addEventListener("portfolio-theme-change", syncTheme);
-    window.addEventListener("storage", syncTheme);
+    const intervalId = window.setInterval(syncByTime, 60_000);
+    document.addEventListener("visibilitychange", syncByTime);
 
     return () => {
-      window.removeEventListener("portfolio-theme-change", syncTheme);
-      window.removeEventListener("storage", syncTheme);
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", syncByTime);
     };
   }, []);
 
   const toggleTheme = () => {
-    // Determine target theme based on current DOM state
-    const currentIsLight = document.documentElement.classList.contains("light");
-    const nextTheme = currentIsLight ? "dark" : "light";
+    const nextTheme: Theme = getThemeSnapshot() === "light" ? "dark" : "light";
 
-    if (nextTheme === "light") {
-      document.documentElement.classList.add("light");
-      document.documentElement.setAttribute("data-theme", "light");
-      localStorage.setItem("theme", "light");
-    } else {
-      document.documentElement.classList.remove("light");
-      document.documentElement.setAttribute("data-theme", "dark");
-      localStorage.setItem("theme", "dark");
+    applyTheme(nextTheme);
+    try {
+      sessionStorage.setItem(THEME_OVERRIDE_KEY, nextTheme);
+    } catch {
+      // Ignore storage errors
     }
 
-    setTheme(nextTheme);
-    window.dispatchEvent(new CustomEvent("portfolio-theme-change"));
+    window.dispatchEvent(new CustomEvent(THEME_EVENT));
   };
 
   // Before mount, render equal size placeholder to prevent hydration mismatch
-  if (!mounted) {
+  if (!theme) {
     return (
       <div
         className={`w-10 h-10 rounded-xl bg-white/5 border border-white/10 ${className}`}
