@@ -13,6 +13,18 @@ export interface Experience {
 
 export const experiences: Experience[] = [
   {
+    role: "Assistant Professor",
+    company: "IMS Engineering College (IMSEC)",
+    location: "Ghaziabad, India",
+    date: "July 2026 - Present",
+    type: "Full-Time",
+    description: [
+      "Delivering undergraduate lectures in the Departments of CSE (AI & ML) and CSD, focusing on emerging technologies with a practical, industry-aligned approach.",
+      "Designing and conducting hands-on laboratory sessions, workshops, and project-based learning modules to strengthen students' applied programming and problem-solving skills."
+    ],
+    techStack: ["AI & ML", "Emerging Technologies", "Hands-On Labs", "Workshops", "Project-Based Learning"],
+  },
+  {
     role: "Backend Developer",
     company: "Winniio AB",
     location: "Gothenburg, Sweden (Remote)",
